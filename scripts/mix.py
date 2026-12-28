@@ -25,4 +25,4 @@ graph += [
     "[bed][key]sidechaincompress=threshold=0.02:ratio=5:attack=25:release=380[low]",
     "[voice][low][fx]amix=3:normalize=0,loudnorm=I=-14.5:TP=-2:LRA=9,aresample=48000,alimiter=limit=0.8:level=false[a]",
 ]
-subprocess.run([os.environ.get("FFMPEG", "ffmpeg"), "-v", "error", "-y", *inputs, "-filter_complex", ";".join(graph), "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "256k", "-t", str(L), "-movflags", "+faststart", out], check=True)
+subprocess.run([os.environ.get("FFMPEG", "ffmpeg"), "-v", "error", "-y", *inputs, "-filter_complex", ";".join(graph), "-map", "0:v", "-map", "[a]", "-map_chapters", "-1", "-dn", "-c:v", "copy", "-c:a", "aac", "-b:a", "256k", "-t", str(L), "-movflags", "+faststart", out], check=True)
