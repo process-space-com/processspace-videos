@@ -19,8 +19,8 @@ for name, at, gain, length in c["effects"]:
     graph.append(f"[{i}:a]atrim={a:.3f}:{b:.3f},asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,afade=t=out:st={b - a - fade:.3f}:d={fade:.3f},volume={gain * own:.3f},adelay={max(0, round((at - lead) * 1000))}:all=1[e{i}]"); effects.append(f"[e{i}]")
 m = add(audio / "music.mp3"); s = c["music"]["start"]
 graph += [
-    f"{''.join(voices)}amix={len(voices)}:normalize=0,highpass=f=80,acompressor=threshold=0.1:ratio=2.5:attack=8:release=120:makeup=1.6,apad,atrim=0:{L},asplit[voice][key]",
-    f"{''.join(effects)}amix={len(effects)}:normalize=0,volume=0.55,apad,atrim=0:{L}[fx]",
+    f"{''.join(voices)}amix={len(voices)}:normalize=0,highpass=f=80,acompressor=threshold=0.1:ratio=2.5:attack=8:release=120:makeup=1.6,apad=whole_dur={L},atrim=0:{L},asplit[voice][key]",
+    f"{''.join(effects)}amix={len(effects)}:normalize=0,volume=0.55,apad=whole_dur={L},atrim=0:{L}[fx]",
     f"[{m}:a]atrim={s}:{s + L},asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,afade=t=in:d=0.4,afade=t=out:st={L - 2.6:.2f}:d=2.6,volume=0.62[bed]",
     "[bed][key]sidechaincompress=threshold=0.02:ratio=5:attack=25:release=380[low]",
     "[voice][low][fx]amix=3:normalize=0,loudnorm=I=-14.5:TP=-2:LRA=9,aresample=48000,alimiter=limit=0.8:level=false[a]",
