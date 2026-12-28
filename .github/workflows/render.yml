@@ -1,0 +1,68 @@
+name: Render
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: render-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  HYPERFRAMES_NO_TELEMETRY: "1"
+
+jobs:
+  films:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      names: ${{ steps.list.outputs.names }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: node build.mjs
+      - id: list
+        run: echo "names=$(ls build | jq -Rnc '[inputs]')" >> "$GITHUB_OUTPUT"
+
+  render:
+    needs: films
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        name: ${{ fromJSON(needs.films.outputs.names) }}
+    env:
+      NAME: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg
+      - run: npm ci
+      - run: npx hyperframes browser ensure
+      - run: node build.mjs
+      - run: npx hyperframes check "build/$NAME"
+      - run: npx hyperframes render "build/$NAME" --quality delivery --no-best-effort --quiet -o "renders/$NAME.mp4"
+      - name: Size and length are right
+        run: |
+          root=$(grep 'id="root"' "build/$NAME/index.html")
+          of() { sed -E "s/.*data-$1=\"([0-9]+)\".*/\1/" <<< "$root"; }
+          want="$(of width) $(of height) $(of duration)"
+          got=$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height:format=duration -of csv=p=0 "renders/$NAME.mp4" | tr '\n,' '  ' | awk '{print $1, $2, int($3 + 0.5)}')
+          echo "want $want, got $got"
+          test "$want" = "$got"
+          ffmpeg -v error -i "renders/$NAME.mp4" -vf "fps=1,scale=320:-1,tile=8x4" -frames:v 1 "renders/$NAME.jpg"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.name }}
+          path: renders/
+          retention-days: 30
+          if-no-files-found: error
