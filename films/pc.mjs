@@ -1,10 +1,9 @@
-// "ProcessSpace on a PC": the platform filmed in a full 1280 x 800 window that is always seen whole, never cut. In the
-// tall film a second, bigger picture under the screen shows the part that matters. One film, three beginnings (hooks).
-// The voice is the clock.
+// "ProcessSpace on a PC": the platform filmed in a full PC window that is always seen whole: never cut, never zoomed.
+// The tall film uses a 4:3 window (1152 x 864), so that the app is as big as it can be. One film, three beginnings
+// (hooks). The voice is the clock.
 import { readFileSync } from "node:fs";
 
 const read = (p) => JSON.parse(readFileSync(p, "utf8"));
-const APPW = 1280, APPH = 800;
 /** What is said, in this order, and the silence before each line, in seconds. */
 const BODY = [["approve", 1.5], ["versions", 1.0], ["find", 0.75], ["overview", 0.95]];
 const AI = [["ai", 0.75], ["prompt", 0.4], ["apply", 0.45]];
@@ -18,7 +17,7 @@ const TAIL = 2.2;
 const DROP = 24;
 
 export const pc = (hook) => ({ lang, shape, width: W, height: H }) => {
-  const tall = shape === "tall", { title, lines } = HOOKS[hook], voice = read(`voice/pc-${lang}.json`);
+  const tall = shape === "tall", [APPW, APPH] = tall ? [1152, 864] : [1280, 800], folder = tall ? "pc43/" : "", { title, lines } = HOOKS[hook], voice = read(`voice/pc-${lang}.json`);
   const at = {}, end = {}, words = {}; let now = 0;
   for (const [id, gap] of lines) {
     at[id] = +(now + gap).toFixed(3); now = end[id] = +(at[id] + voice[id].length).toFixed(3);
@@ -40,20 +39,21 @@ export const pc = (hook) => ({ lang, shape, width: W, height: H }) => {
   const captions = groups.map((g, i) => `<div class="cap" id="cap${i}"><span class="line">${g.words.map((w, j) => `<b id="cap${i}w${j}">${w.text}</b>`).join(" ")}</span></div>`).join("");
 
   // The PC: where its screen is and how big the app is on it.
-  const PC = tall ? { x: 40, y: 496, s: 1000 / APPW } : { x: 281, y: 72, s: 1358 / APPW };
-  PC.w = Math.round(APPW * PC.s); PC.h = Math.round(APPH * PC.s); PC.bar = tall ? 44 : 40;
-  const LENS = { x: 100, y: 1186, w: 880, h: 450 };
+  const PC = tall ? { x: 22, y: 546, s: 1036 / APPW } : { x: 281, y: 72, s: 1358 / APPW };
+  PC.w = Math.round(APPW * PC.s); PC.h = Math.round(APPH * PC.s); PC.bar = tall ? 48 : 40;
 
   // The app's films: from when to when, where each starts and how fast it runs.
-  const NAMES = ["build", "step", "ai", "review", "versions", "find", "overview"], F = Object.fromEntries(NAMES.map((n) => [n, read(`assets/demo/${lang}/${n}.json`)]));
-  F.tease = F.ai; // the hook "tell" shows the result first
-  const yes = said("apply", "Apply") + 0.12, ok = end.approve - 0.25, clips = {};
+  const NAMES = ["build", "step", "ai", "review", "versions", "find", "overview"], F = Object.fromEntries(NAMES.map((n) => [n, read(`assets/demo/${lang}/${folder}${n}.json`)]));
+  if (hook === "tell") F.tease = read(`assets/demo/${lang}/${folder}tease.json`); // the same drawing, fast: this hook shows the result first
+  const ok = end.approve - 0.25, clips = {}, D = F.ai.marks;
   const aiFrom = (hook === "tell" ? at.prompt : at.ai) - 0.35, aiTo = hook === "tell" ? at.hand - 0.35 : at.approve - 0.35;
   const clip = (n, start, stop, media, rate = 1) => { clips[n] = { start: +start.toFixed(3), stop: +stop.toFixed(3), media: +media.toFixed(3), rate: +rate.toFixed(4) }; };
   clip("build", at[draws] - 0.35, at.step - 0.35, 0.2);
   clip("step", at.step - 0.35, (hook === "tell" ? at.approve : at.ai) - 0.35, 0.3);
-  if (hook === "tell") clip("tease", 0, aiFrom, F.ai.marks.clicks[0] - 0.5);
-  clip("ai", aiFrom, aiTo, 0.2, (F.ai.marks.clicks[0] - 0.2) / (yes - aiFrom));
+  if (hook === "tell") clip("tease", 0, aiFrom, F.tease.marks.draw0.t - 0.1);
+  const lead = at.prompt - aiFrom; // the steps are drawn in time with the words
+  if (lead > D.word.t) throw new Error(`${hook}: the film of the drawing starts too late`);
+  clip("ai", aiFrom, aiTo, D.word.t - lead);
   clip("review", at.approve - 0.35, at.versions - 0.35, F.review.marks.clicks[1] - (ok - at.approve + 0.35));
   clip("versions", at.versions - 0.35, at.find - 0.35, 0);
   clip("find", at.find - 0.35, at.overview - 0.35, 0.5);
@@ -62,28 +62,17 @@ export const pc = (hook) => ({ lang, shape, width: W, height: H }) => {
   const APP = Object.keys(clips).sort((a, b) => clips[a].start - clips[b].start);
   /** When something at the second s of an app's film is seen. */
   const when = (n, s) => +(clips[n].start + (s - clips[n].media) / clips[n].rate).toFixed(3);
+  const done = when("ai", D.done.t), drawn = ["tease", "ai"].filter((n) => clips[n]).flatMap((n) => [0, 1, 2, 3, 4].map((i) => when(n, F[n].marks[`draw${i}`].t) + 0.2));
 
-  // The bigger picture: [when it is there, how long it takes to get there, left, top, width] in the app's pixels.
-  const cb = F.build.marks.clicks, st = F.step.marks, look = (t, d, x, y, w) => [+t.toFixed(3), d, x, y, w];
-  const views = {
-    build: [look(0, 0, 160, 210, 470), look(when("build", cb[1]) + 0.45, 0.6, 310, 210, 470), look(when("build", cb[2]) + 0.45, 0.6, 535, 210, 470), look(when("build", cb[3]) + 0.45, 0.6, 725, 210, 470), look(when("build", F.build.marks.done2.t) + 0.9, 0.8, 130, 100, 985)],
-    step: [look(0, 0, 122, 285, 705), look(when("step", st.execution.t) + 0.1, 0.8, 856, Math.min(APPH - 212, st.execution.v[1] - 14), 414)],
-    ai: [look(0, 0, 74, 262, 765), look(at.apply + 0.05, 0.01, 1026, 59, 254), look(yes + 0.8, 0.55, 470, 168, 805)],
-    tease: [look(0, 0, 470, 168, 805)],
-    review: [look(0, 0, 742, 8, 532), look(when("review", F.review.marks.clicks[0]) + 0.55, 0.5, 393, 276, 492), look(ok + 0.6, 0.35, 272, 212, 790)],
-    versions: [look(0, 0, 527, 224, 488)],
-    find: [look(0, 0, 268, 60, 740), look(when("find", F.find.marks.typed.t) + 0.75, 0.7, 268, 230, 790)],
-    overview: [look(0, 0, 272, 376, 612)],
-  };
-  const lens = tall ? Object.entries(views).map(([n, v]) => ({ n, ...clips[n], v })) : [];
+  const cb = F.build.marks.clicks, st = F.step.marks;
   const marks = [
     ...st.lines.v.map(([x, y, w], i) => ["step", x, y, w, said("step", "how") - 0.1 + i * 0.2]),
     ["step", st.who.v[0], st.who.v[1], st.who.v[2], said("step", "who")],
   ];
-  const video = (n, id, track) => { const c = clips[n]; return `<video id="${id}-${n}" class="clip" src="assets/demo/${n === "tease" ? "ai" : n}.mp4" muted playsinline data-start="${c.start}" data-duration="${+(c.stop - c.start).toFixed(3)}" data-media-start="${c.media}" data-playback-rate="${c.rate}" data-track-index="${track}"></video>`; };
+  const video = (n, id, track) => { const c = clips[n]; return `<video id="${id}-${n}" class="clip" src="assets/demo/${folder}${n}.mp4" muted playsinline data-start="${c.start}" data-duration="${+(c.stop - c.start).toFixed(3)}" data-media-start="${c.media}" data-playback-rate="${c.rate}" data-track-index="${track}"></video>`; };
   const pointer = (id) => `<div class="tap" id="${id}-tap"></div><svg class="hand" id="${id}-hand" viewBox="0 0 24 24"><path d="M5 2.5 19 13l-6.3.9L9.4 20z" fill="#181c32" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
-  /** One picture of the app, with its pointer and its marks: id is "a" on the screen and "b" in the bigger picture. */
-  const app = (n, id, track) => `<div class="app" id="${id}-app-${n}">${video(n, id, track)}${marks.map(([m, x, y, w], i) => m === n ? `<div class="hl" id="${id}-hl${i}" style="left:${x - 4}px;top:${y - 1}px;width:${w + 8}px"></div>` : "").join("")}${n === "ai" ? `<div class="wait" id="${id}-wait"></div>` : ""}</div>`;
+  /** One part of the app, with its marks. */
+  const app = (n, id, track) => `<div class="app" id="${id}-app-${n}">${video(n, id, track)}${marks.map(([m, x, y, w], i) => m === n ? `<div class="hl" id="${id}-hl${i}" style="left:${x - 4}px;top:${y - 1}px;width:${w + 8}px"></div>` : "").join("")}</div>`;
 
   // The two beginnings with a scene of their own.
   const paper = (f, i, x, y, r) => { const [c, k] = /xlsx/.test(f) ? ["#4e7020", "X"] : /docx/.test(f) ? ["#1576ab", "W"] : /pdf/.test(f) ? ["#d41e3d", "P"] : /^(RE|FW)/.test(f) ? ["#ffa800", "@"] : ["#7e8299", "?"]; return { r, html: `<div class="file" data-layout-ignore id="file${i}" style="left:${x}px;top:${y}px"><i style="background:${c}">${k}</i><span>${f}</span></div>` }; };
@@ -96,9 +85,9 @@ export const pc = (hook) => ({ lang, shape, width: W, height: H }) => {
 
   // Sound, mixed by scripts/mix.py: [effect, when it is heard, how loud, how long]
   const clicks = APP.flatMap((n) => F[n].marks.clicks?.map((s) => ["click", when(n, s), 1, null, n]) ?? []).filter(([, s, , , n]) => s > clips[n].start && s < clips[n].stop).map((c) => c.slice(0, 4));
-  const cues = [["impact", 0.12, 0.8], ...hook === "tell" ? [["chime", 0.65, 1], ["boom", 0.6, 0.5]] : [...[0, 1, 2, 3].map((i) => ["swish", said(hook, hook === "quit" ? "who" : "nobody") - 0.1 + i * 0.16, 0.6]), ["riser", start, 0.9], ["impact", start + 0.08, 1]],
+  const cues = [["impact", 0.12, 0.8], ...hook === "tell" ? [] : [...[0, 1, 2, 3].map((i) => ["swish", said(hook, hook === "quit" ? "who" : "nobody") - 0.1 + i * 0.16, 0.6]), ["riser", start, 0.9], ["impact", start + 0.08, 1]],
     ...APP.filter((n) => clips[n].start > start + 0.2).map((n) => ["whoosh", clips[n].start + 0.05, 0.6]), ...clicks, ...[1, 2, 3].map((i) => ["typing", when("build", cb[i]) + 0.3, 0.55, 0.6]), ["typing", when("find", F.find.marks.clicks[0]) + 0.15, 0.6, 0.55],
-    ["pop", at.prompt - 0.3, 0.9], ["ding", at.apply + 0.1, 0.7], ["chime", yes + 0.15, 1], ["boom", yes + 0.1, 0.5], ["boom", ok + 0.2, 0.6], ["chime", ok + 0.3, 0.8], ["riser", at.end - 0.35, 0.8], ["impact", at.end - 0.2, 0.9], ["pop", end.end - 0.2, 1]].filter(([, s]) => s > 0);
+    ["pop", at.prompt - 0.3, 0.9], ...drawn.map((t) => ["pop", t, 1]), ["chime", done, 1], ["boom", ok + 0.2, 0.6], ["chime", ok + 0.3, 0.8], ["riser", at.end - 0.35, 0.8], ["impact", at.end - 0.2, 0.9], ["pop", end.end - 0.2, 1]].filter(([, s]) => s > 0);
 
   const html = `<!DOCTYPE html>
 <html lang="${lang}">
@@ -131,24 +120,19 @@ canvas{position:absolute;inset:0;width:100%;height:100%}
 #pc .bar{height:${PC.bar}px;display:flex;align-items:center;gap:10px;padding:0 18px}
 #pc .bar i{width:14px;height:14px;border-radius:50%}
 #pc .bar p{margin-left:14px;flex:1;height:${PC.bar - 14}px;border-radius:15px;background:#fff;color:#3f4254;font-weight:500;font-size:19px;line-height:${PC.bar - 14}px;padding:0 20px}
-#neck{position:absolute;left:${PC.x + PC.w / 2 - 90}px;top:${PC.y + PC.h + 10}px;width:180px;height:60px;background:linear-gradient(#0b1a26,#1d3546)}
+#neck{position:absolute;left:${PC.x + PC.w / 2 - 95}px;top:${PC.y + PC.h + 10}px;width:190px;height:110px;background:linear-gradient(#0a1721,#274457)}
+#foot{position:absolute;left:${PC.x + PC.w / 2 - 230}px;top:${PC.y + PC.h + 118}px;width:460px;height:24px;border-radius:14px 14px 6px 6px;background:linear-gradient(#3a5a6e,#14283a);box-shadow:0 26px 50px rgba(0,0,0,.6)}
 #screen{position:absolute;left:0;top:${PC.bar}px;width:${PC.w}px;height:${PC.h}px;overflow:hidden;border-radius:0 0 14px 14px;background:#f7fbfd}
 .app{position:absolute;left:0;top:0;width:${APPW}px;height:${APPH}px;transform-origin:0 0}
 .app video{position:absolute;left:0;top:0;width:${APPW}px;height:${APPH}px}
 #a-all{position:absolute;left:0;top:0;transform:scale(${PC.s});transform-origin:0 0;width:${APPW}px;height:${APPH}px}
-#b-all{position:absolute;left:0;top:0;transform-origin:0 0;width:${APPW}px;height:${APPH}px}
-.wait{position:absolute;left:0;top:59px;width:${APPW}px;height:55px;background:#f7fbfd}
-#lens{position:absolute;left:${LENS.x}px;top:${LENS.y}px;width:${LENS.w}px;height:${LENS.h}px;overflow:hidden;border-radius:30px;background:#f7fbfd;box-shadow:0 40px 110px rgba(0,0,0,.55)}
-#lens-line{position:absolute;left:${LENS.x}px;top:${LENS.y}px;width:${LENS.w}px;height:${LENS.h}px;border-radius:30px;border:6px solid #ffa800}
-#beam{position:absolute;inset:0;width:${W}px;height:${H}px}
-.hand{position:absolute;left:0;top:0;width:${tall ? 46 : 36}px;height:${tall ? 46 : 36}px;opacity:0;filter:drop-shadow(0 4px 6px rgba(0,0,0,.35))}
-#b-hand{width:32px;height:32px}
+.hand{position:absolute;left:0;top:0;width:${tall ? 42 : 36}px;height:${tall ? 42 : 36}px;opacity:0;filter:drop-shadow(0 4px 6px rgba(0,0,0,.35))}
 .tap{position:absolute;left:0;top:0;width:60px;height:60px;margin:-30px 0 0 -30px;border-radius:50%;border:5px solid #1383bf;opacity:0}
 .hl{position:absolute;height:22px;border-radius:6px;background:#ffd277;mix-blend-mode:multiply;transform-origin:0 50%}
-#chat{position:absolute;left:${tall ? LENS.x : 470}px;top:${tall ? LENS.y : 640}px;width:${tall ? LENS.w : 980}px;height:${tall ? LENS.h : 250}px;padding:${tall ? "44px 50px" : "28px 40px"};border-radius:${tall ? 40 : 34}px;background:#0f2e42;box-shadow:0 40px 110px rgba(8,30,46,.6),0 0 0 8px rgba(10,175,255,.35);color:#fff}
-#chat small{display:flex;align-items:center;gap:20px;height:${tall ? 76 : 54}px;font-weight:600;font-size:${tall ? 34 : 28}px;color:#a9dcf7}
-#chat small svg{width:${tall ? 72 : 52}px;height:${tall ? 72 : 52}px;padding:14px;border-radius:50%;background:#0a7fbd}
-#chat p{margin-top:${tall ? 22 : 12}px;font-weight:600;font-size:${tall ? 54 : 40}px;line-height:1.28;letter-spacing:-.015em}
+#chat{position:absolute;left:${tall ? 80 : 330}px;top:${tall ? 1362 : 738}px;width:${tall ? 920 : 1260}px;height:${tall ? 276 : 164}px;padding:${tall ? "26px 44px" : "20px 36px"};border-radius:${tall ? 40 : 34}px;background:#0f2e42;box-shadow:0 40px 110px rgba(8,30,46,.6),0 0 0 8px rgba(10,175,255,.35);color:#fff}
+#chat small{display:flex;align-items:center;gap:20px;height:${tall ? 70 : 54}px;font-weight:600;font-size:${tall ? 34 : 28}px;color:#a9dcf7}
+#chat small svg{width:${tall ? 66 : 52}px;height:${tall ? 66 : 52}px;padding:14px;border-radius:50%;background:#0a7fbd}
+#chat p{margin-top:${tall ? 16 : 12}px;font-weight:600;font-size:${tall ? 48 : 34}px;line-height:1.28;letter-spacing:-.015em}
 #waves{flex:1;height:60px;display:flex;align-items:center;justify-content:flex-end;gap:9px}
 #waves i{width:8px;height:60px;border-radius:4px;background:#fff}
 .spark{position:absolute;left:${W / 2}px;top:${PC.y + PC.h / 2}px;width:28px;height:28px;margin:-14px;border-radius:50%}
@@ -160,7 +144,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%}
 #slogan{position:absolute;left:0;right:0;top:${tall ? 900 : 510}px;text-align:center;font-weight:700;font-size:${tall ? 88 : 92}px;letter-spacing:-.03em;color:#fff}
 #url{position:absolute;left:${W / 2 - 330}px;top:${tall ? 1100 : 700}px;width:660px;padding:30px 0;border-radius:28px;background:#ffa800;color:#181c32;text-align:center;font-weight:700;font-size:60px}
 #caps{position:absolute;inset:0;z-index:50}
-.cap{position:absolute;left:${tall ? 60 : 160}px;width:${tall ? 960 : 1600}px;top:${tall ? 212 : 948}px;height:${tall ? 220 : 110}px;display:flex;align-items:center;justify-content:center;text-align:center;opacity:0}
+.cap{position:absolute;left:${tall ? 60 : 160}px;width:${tall ? 960 : 1600}px;top:${tall ? 254 : 948}px;height:${tall ? 220 : 110}px;display:flex;align-items:center;justify-content:center;text-align:center;opacity:0}
 .line{display:block;text-wrap:balance;font-size:${tall ? 72 : 58}px;line-height:1.24;letter-spacing:-.025em;font-weight:700;color:#fff}
 .line b{display:inline-block;padding:0 ${tall ? 16 : 13}px;margin:0 ${tall ? -6 : -5}px;border-radius:18px;background:#0f2e42;color:#fff}
 #flash{position:absolute;inset:0;z-index:40;background:#fff;opacity:0;pointer-events:none}
@@ -170,8 +154,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%}
 <div id="root" data-composition-id="main" data-start="0" data-duration="${LENGTH}" data-width="${W}" data-height="${H}" data-fps="30">
 <div id="night"></div><canvas id="net" width="${W}" height="${H}"></canvas>
 ${hook === "tell" ? "" : `<div id="hook"><div class="stage" data-layout-allow-overlap><div id="heap" style="position:absolute;inset:0">${pile.map((p) => p.html).join("")}${card}</div></div>${headline}</div>`}
-<div id="desk"><div class="stage"><div id="rig" style="position:absolute;inset:0" data-layout-allow-overlap>${tall ? `<div id="neck"></div>` : ""}<div id="pc"><div class="bar"><i style="background:#d41e3d"></i><i style="background:#ffa800"></i><i style="background:#78a22f"></i><p>app.process-space.si</p></div><div id="screen" data-layout-ignore><div id="a-all">${APP.map((n) => app(n, "a", 3)).join("")}${pointer("a")}</div></div></div></div></div>
-${tall ? `<svg id="beam" viewBox="0 0 ${W} ${H}"><path id="cone" fill="#ffa800" fill-opacity=".2"/><rect id="spot" rx="10" fill="none" stroke="#ffa800" stroke-width="5"/></svg><div id="lens" data-layout-ignore><div id="b-all">${APP.map((n) => app(n, "b", 4)).join("")}${pointer("b")}</div></div><div id="lens-line"></div>` : ""}
+<div id="desk"><div class="stage"><div id="rig" style="position:absolute;inset:0" data-layout-allow-overlap>${tall ? `<div id="neck"></div><div id="foot"></div>` : ""}<div id="pc"><div class="bar"><i style="background:#d41e3d"></i><i style="background:#ffa800"></i><i style="background:#78a22f"></i><p>app.process-space.si</p></div><div id="screen" data-layout-ignore><div id="a-all">${APP.map((n) => app(n, "a", 3)).join("")}${pointer("a")}</div></div></div></div></div>
 <div id="chat" data-layout-allow-overlap><small><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.200" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="#fff"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/></svg>You, to your AI<span id="waves">${Array.from({ length: 15 }, (_, i) => `<i id="wave${i}"></i>`).join("")}</span></small><p>${words.prompt.map((w, i) => `<span id="say${i}">${w.text}</span>`).join(" ")}</p></div>
 ${Array.from({ length: 24 }, (_, i) => `<div class="spark" data-layout-ignore id="spark${i}" style="background:${["#0aafff", "#ffa800", "#78a22f", "#1383bf"][i % 4]}"></div>`).join("")}<div id="stamp" data-layout-allow-overlap><svg viewBox="0 0 24 24"><path id="tick" pathLength="100" d="M4 12.8 9.6 18.4 20.4 6.4"/></svg><p>Approved</p></div></div>
 <div id="end"><img id="logo" src="assets/logo-wide-white.svg" alt="ProcessSpace"><div id="slogan">Everyone knows how.</div><div id="url">process-space.si</div></div>
@@ -181,10 +164,10 @@ ${Array.from({ length: 24 }, (_, i) => `<div class="spark" data-layout-ignore id
 <script>
 const tl = gsap.timeline({ paused: true });
 const A = ${JSON.stringify(at)}, E = ${JSON.stringify(end)}, G = ${JSON.stringify(groups)}, LENGTH = ${LENGTH}, W = ${W}, H = ${H}, TALL = ${tall}, HOOK = "${hook}", START = ${start};
-const CLIPS = ${JSON.stringify(clips)}, APP = ${JSON.stringify(APP)}, MARKS = ${JSON.stringify(marks.map((m) => m[4]))}, YES = ${yes}, OK = ${ok}, LAST = A["${last}"];
+const CLIPS = ${JSON.stringify(clips)}, APP = ${JSON.stringify(APP)}, MARKS = ${JSON.stringify(marks.map((m) => m[4]))}, DONE = ${done}, OK = ${ok}, LAST = A["${last}"];
 const PATHS = ${JSON.stringify(Object.fromEntries(APP.map((n) => [n, F[n].path])))}, CLICKS = ${JSON.stringify(Object.fromEntries(APP.map((n) => [n, F[n].marks.clicks ?? []])))};
-const PC = ${JSON.stringify(PC)}, LENS = ${JSON.stringify(LENS)}, VIEWS = ${JSON.stringify(lens)}, SAY = ${JSON.stringify(words.prompt.map((w) => w.start))}, HEAD = ${JSON.stringify(hook === "tell" ? [] : words[hook])};
-const el = (id) => document.getElementById(id), clamp = (v) => Math.min(1, Math.max(0, v)), soft = (v) => v < 0.5 ? 4 * v ** 3 : 1 - (-2 * v + 2) ** 3 / 2;
+const PC = ${JSON.stringify(PC)}, SAY = ${JSON.stringify(words.prompt.map((w) => w.start))}, HEAD = ${JSON.stringify(hook === "tell" ? [] : words[hook])};
+const el = (id) => document.getElementById(id), clamp = (v) => Math.min(1, Math.max(0, v));
 const from = (sel, a, b, at) => tl.fromTo(sel, a, { ...b, immediateRender: b.immediateRender ?? true }, at);
 const then = (sel, a, b, at) => tl.fromTo(sel, a, { ...b, immediateRender: false }, at);
 const rnd = (n) => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
@@ -199,35 +182,22 @@ const net = (t) => {
   for (let i = 0; i < q.length; i++) for (let j = i + 1; j < q.length; j++) { const d = Math.hypot(q[i].x - q[j].x, q[i].y - q[j].y); if (d < 250) { g.strokeStyle = "rgba(60,170,230," + (0.36 * (1 - d / 250)).toFixed(3) + ")"; g.beginPath(); g.moveTo(q[i].x, q[i].y); g.lineTo(q[j].x, q[j].y); g.stroke(); } }
   for (const p of q) { g.fillStyle = "rgba(60,170,230,.6)"; g.beginPath(); g.arc(p.x, p.y, 5 * p.z + 2, 0, 6.3); g.fill(); }
 };
-// The pointer, where it was when the app was filmed, on the screen and in the bigger picture.
+// The pointer, where it was when the app was filmed.
 const hand = (t) => {
   const n = APP.find((k) => t >= CLIPS[k].start && t < CLIPS[k].stop);
-  for (const side of TALL ? ["a", "b"] : ["a"]) {
-    const h = el(side + "-hand"), tap = el(side + "-tap");
-    if (!n || !PATHS[n].length) { h.style.opacity = 0; tap.style.opacity = 0; continue; }
+  {
+    const h = el("a-hand"), tap = el("a-tap");
+    if (!n || !PATHS[n].length) { h.style.opacity = 0; tap.style.opacity = 0; return; }
     const c = CLIPS[n], p = PATHS[n], s = c.media + (t - c.start) * c.rate; let i = 0; while (i < p.length - 1 && p[i + 1][0] <= s) i++;
     const a = p[i], b = p[Math.min(i + 1, p.length - 1)], near = b[0] > a[0] && b[0] - a[0] < 0.1 ? clamp((s - a[0]) / (b[0] - a[0])) : 0, x = a[1] + (b[1] - a[1]) * near, y = a[2] + (b[2] - a[2]) * near;
-    const hit = CLICKS[n].map((v) => s - v).filter((v) => v >= -0.06 && v < 0.5).at(-1), k = side === "a" ? (TALL ? 46 : 36) : 32, gone = hit === undefined ? 1 : clamp(hit / 0.5);
+    const hit = CLICKS[n].map((v) => s - v).filter((v) => v >= -0.06 && v < 0.5).at(-1), k = TALL ? 42 : 36, gone = hit === undefined ? 1 : clamp(hit / 0.5);
     h.style.opacity = clamp((s - p[0][0] + 0.2) / 0.2); h.style.transform = "translate(" + (x - k * 0.2).toFixed(1) + "px," + (y - k * 0.1).toFixed(1) + "px) scale(" + (hit !== undefined && hit < 0.1 ? 0.8 : 1) + ")";
     tap.style.opacity = (0.9 * (1 - gone)).toFixed(3); tap.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px) scale(" + (0.3 + gone * 1.3).toFixed(3) + ")";
   }
 };
 const CHAT = [A.prompt - 0.35, A.apply - 0.1];
-const lens = (t) => {
-  const c = VIEWS.find((v) => t >= v.start && t < v.stop), show = ["lens", "lens-line", "beam"];
-  // Away while the screen turns to the next part, and while the chat is in its place.
-  const seen = !c ? 0 : Math.min(clamp((t - c.start - 0.28) / 0.2), clamp((c.stop - t - 0.02) / 0.16)) * (c.n === "ai" ? clamp((CHAT[0] - t) / 0.2) + clamp((t - CHAT[1] - 0.12) / 0.2) : 1);
-  for (const id of show) el(id).style.opacity = clamp(seen).toFixed(3);
-  if (!c) return;
-  let v = c.v[0].slice(2); for (let i = 1; i < c.v.length; i++) { const [at, d, ...to] = c.v[i], k = soft(clamp((t - at + d) / d)); v = v.map((a, j) => a + (to[j] - a) * k); }
-  const [x, y, w] = v, h = w * LENS.h / LENS.w, z = LENS.w / w;
-  el("b-all").style.transform = "scale(" + z.toFixed(4) + ") translate(" + (-x).toFixed(2) + "px," + (-y).toFixed(2) + "px)";
-  const r = [PC.x + x * PC.s, PC.y + y * PC.s, w * PC.s, h * PC.s].map((n) => +n.toFixed(1)), spot = el("spot");
-  ["x", "y", "width", "height"].forEach((k, i) => spot.setAttribute(k, r[i]));
-  el("cone").setAttribute("d", "M" + r[0] + " " + (r[1] + r[3]) + "H" + (r[0] + r[2]) + "L" + (LENS.x + LENS.w - 20) + " " + LENS.y + "H" + (LENS.x + 20) + "Z");
-};
 const waves = (t) => { const on = t > A.prompt && t < E.prompt ? 1 : 0.12; for (let i = 0; i < 15; i++) el("wave" + i).style.transform = "scaleY(" + Math.max(0.12, Math.abs(Math.sin(t * 9 + i * 1.7) * Math.sin(t * 5.3 + i * 0.6)) * on).toFixed(3) + ")"; };
-const draw = (t) => { net(t); hand(t); waves(t); if (TALL) lens(t); };
+const draw = (t) => { net(t); hand(t); waves(t); };
 const clock = { t: 0 }; draw(0);
 tl.fromTo(clock, { t: 0 }, { t: LENGTH, duration: LENGTH, ease: "none", onUpdate: () => draw(clock.t) }, 0);
 window.addEventListener("hf-seek", (e) => draw(e.detail?.time ?? 0));
@@ -254,15 +224,14 @@ APP.forEach((n, i) => {
   tl.to("#rig", { rotationY: 20 * way, scale: 0.84, duration: 0.2, ease: "power3.in" }, c.start - 0.2);
   then("#rig", { rotationY: -20 * way, scale: 0.84 }, { rotationY: 0, scale: 1, duration: 0.5, ease: "expo.out" }, c.start);
 });
-MARKS.forEach((t, i) => { for (const s of TALL ? ["a", "b"] : ["a"]) from("#" + s + "-hl" + i, { scaleX: 0 }, { scaleX: 1, duration: 0.35, ease: "power2.out" }, t); });
+MARKS.forEach((t, i) => { from("#a-hl" + i, { scaleX: 0 }, { scaleX: 1, duration: 0.35, ease: "power2.out" }, t); });
 
-// 3. You say it, the assistant suggests the steps, one click draws them
+// 3. You say it, the assistant draws it
 from("#chat", { scale: 0.6, y: 200, opacity: 0 }, { scale: 1, y: 0, opacity: 1, duration: 0.4, ease: "back.out(1.4)" }, CHAT[0]);
 SAY.forEach((t, i) => from("#say" + i, { opacity: 0.25 }, { opacity: 1, duration: 0.12 }, t - 0.05));
-tl.to("#chat", { scale: 0.3, y: ${tall ? -700 : -420}, opacity: 0, duration: 0.3, ease: "power3.in" }, CHAT[1] - 0.1);
-for (const s of TALL ? ["a", "b"] : ["a"]) tl.to("#" + s + "-wait", { opacity: 0, duration: 0.2 }, A.apply + 0.05);
+tl.to("#chat", { scale: 0.8, y: 260, opacity: 0, duration: 0.3, ease: "power3.in" }, CHAT[1] - 0.1);
 const burst = (at, far) => { for (let i = 0; i < 24; i++) { const a = i / 24 * 6.283 + rnd(i) * 0.3, r = far + rnd(i + 60) * 380; then("#spark" + i, { x: 0, y: 0, scale: 0 }, { x: Math.cos(a) * r, y: Math.sin(a) * r * 0.8, scale: 0.6 + rnd(i + 90) * 1.3, duration: 0.65, ease: "expo.out" }, at); tl.to("#spark" + i, { scale: 0, duration: 0.25 }, at + 0.65); } };
-tl.set(".spark", { scale: 0 }, 0); flash(YES + 0.08, 0.3); burst(YES + 0.1, 330);
+tl.set(".spark", { scale: 0 }, 0); burst(DONE, 330);
 
 // 4. Approved
 burst(OK + 0.22, 300); tl.set("#stamp", { opacity: 0 }, 0);
@@ -294,5 +263,5 @@ window.__timelines["main"] = tl;
 </body>
 </html>
 `;
-  return { html, length: LENGTH, cues: { length: LENGTH, music: { start: +Math.max(0, DROP - (hook === "tell" ? yes + 0.1 : start + 0.05)).toFixed(3) }, voice: lines.map(([id]) => [id, at[id], voice[id].length]), effects: cues.map(([n, s, v, d]) => [n, +s.toFixed(3), v, d ?? null]) } };
+  return { html, length: LENGTH, cues: { length: LENGTH, music: { start: +Math.max(0, DROP - (hook === "tell" ? at.hand - 0.35 : start + 0.05)).toFixed(3) }, voice: lines.map(([id]) => [id, at[id], voice[id].length]), effects: cues.map(([n, s, v, d]) => [n, +s.toFixed(3), v, d ?? null]) } };
 };

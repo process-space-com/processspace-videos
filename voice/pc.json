@@ -9,7 +9,7 @@
     ["ai", "Don't feel like drawing? Just tell your AI.", "f", "Don't feel like drawing? Just tell your A.I."],
     ["hand", "Rather draw it yourself? Easy.", "f"],
     ["prompt", "If the product is okay, refund the money. Always tell the customer.", "m"],
-    ["apply", "It draws the steps. You just click Apply.", "f"],
+    ["apply", "Just like that, it's drawn.", "f"],
     ["approve", "The right person approves it.", "f"],
     ["versions", "Every change stays on record.", "f"],
     ["find", "Anyone can find it in seconds.", "f"],
