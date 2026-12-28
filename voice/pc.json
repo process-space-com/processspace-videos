@@ -1,0 +1,21 @@
+{
+  "en": [
+    ["quit", "If Sarah quits tomorrow, who knows how this works?", "f"],
+    ["sop", "Stop writing SOPs nobody reads.", "f", "Stop writing S.O.P.s nobody reads."],
+    ["tell", "Tell AI how you work. Watch what it draws.", "f", "Tell A.I. how you work. Watch what it draws."],
+    ["draw", "Draw it once, in ProcessSpace.", "f", "Draw it once, in Process Space."],
+    ["build", "Add a step, name it, and it's already connected.", "f"],
+    ["step", "Every step says who does it, and how.", "f"],
+    ["ai", "Don't feel like drawing? Just tell your AI.", "f", "Don't feel like drawing? Just tell your A.I."],
+    ["hand", "Rather draw it yourself? Easy.", "f"],
+    ["prompt", "If the product is okay, refund the money. Always tell the customer.", "m"],
+    ["apply", "It draws the steps. You just click Apply.", "f"],
+    ["approve", "The right person approves it.", "f"],
+    ["versions", "Every change stays on record.", "f"],
+    ["find", "Anyone can find it in seconds.", "f"],
+    ["overview", "And you see what still needs attention.", "f"],
+    ["stays", "So when Sarah leaves, the know-how stays.", "f"],
+    ["used", "A process your team can actually follow.", "f"],
+    ["end", "ProcessSpace. Everyone knows how.", "f", "Process Space. Everyone knows how."]
+  ]
+}

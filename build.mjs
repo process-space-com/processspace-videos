@@ -1,10 +1,14 @@
 // Builds one HyperFrames project per film, language and shape: build/<film>-<lang>-<wide|tall>/.
 import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { demo } from "./films/demo.mjs";
+import { pc } from "./films/pc.mjs";
 import { timeOff } from "./films/time-off.mjs";
 
 const SHAPES = { wide: { width: 1920, height: 1080 }, tall: { width: 1080, height: 1920 } };
 const FILMS = [
+  { name: "pc-quit", make: pc("quit"), langs: ["en"], shapes: ["tall", "wide"] },
+  { name: "pc-sop", make: pc("sop"), langs: ["en"], shapes: ["tall"] },
+  { name: "pc-tell", make: pc("tell"), langs: ["en"], shapes: ["tall"] },
   { name: "demo", make: demo, langs: ["sl"], shapes: ["tall"] },
   { name: "time-off", make: timeOff, langs: ["sl", "en"], shapes: ["wide", "tall"] },
 ];
