@@ -1,0 +1,24 @@
+{
+  "sl": [
+    ["ask", "Kako dobim dopust?", "m"],
+    ["r1", "Vprašaj Majo.", "f"],
+    ["r2", "Pošlji mail.", "m"],
+    ["r3", "Obrazec je v Excelu. Nekje.", "f"],
+    ["away", "Maja pa je na dopustu.", "f"],
+    ["draw", "V ProcessSpace to narišete enkrat.", "f"],
+    ["build", "Dodate korak, ga poimenujete, in že je povezan.", "f"],
+    ["team", "Sodelavci rišejo z vami, v živo.", "f"],
+    ["step", "V vsakem koraku piše, kdo ga naredi in kako.", "f"],
+    ["ai", "Tega ne znate narisati? Samo povejte.", "f"],
+    ["prompt", "Če je izdelek v redu, vrnemo denar. Kupca vedno obvestimo.", "m"],
+    ["apply", "Umetna inteligenca nariše korake. Vi jih samo potrdite.", "f"],
+    ["approve", "Ko je proces pripravljen, ga vodja odobri.", "f"],
+    ["versions", "Vsaka sprememba ostane zapisana.", "f"],
+    ["find", "Vsak ga najde v nekaj sekundah.", "f"],
+    ["phone", "Tudi na telefonu.", "f"],
+    ["overview", "Vi pa vidite, kaj je odobreno in kaj še čaka.", "f"],
+    ["wall", "In ni vam treba začeti iz nič. Dvanajst predlog že čaka.", "f"],
+    ["end", "ProcessSpace. Vsi vedo, kako.", "f"],
+    ["maja", "Tudi, ko je Maja na dopustu.", "f"]
+  ]
+}

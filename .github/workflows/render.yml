@@ -63,7 +63,8 @@ jobs:
             ffprobe -v error -select_streams a -show_entries stream=codec_name -of csv=p=0 "renders/$NAME.mp4" | grep -q .
             ffmpeg -hide_banner -i "renders/$NAME.mp4" -af ebur128=peak=true -f null - 2>&1 | grep -E 'I:|Peak:' | tail -2
           fi
-          ffmpeg -v error -i "renders/$NAME.mp4" -vf "fps=1,scale=320:-1,tile=8x7" -frames:v 1 "renders/$NAME.jpg"
+          ffmpeg -v error -i "renders/$NAME.mp4" -vf "fps=1,scale=320:-1,tile=10x8" -frames:v 1 "renders/$NAME.jpg"
+          if [ -f "build/$NAME/cues.json" ]; then cp "build/$NAME/cues.json" renders/; fi
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.name }}
