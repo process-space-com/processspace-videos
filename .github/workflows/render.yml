@@ -54,12 +54,16 @@ jobs:
       - name: Size and length are right
         run: |
           root=$(grep 'id="root"' "build/$NAME/index.html")
-          of() { sed -E "s/.*data-$1=\"([0-9]+)\".*/\1/" <<< "$root"; }
-          want="$(of width) $(of height) $(of duration)"
-          got=$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height:format=duration -of csv=p=0 "renders/$NAME.mp4" | tr '\n,' '  ' | awk '{print $1, $2, int($3 + 0.5)}')
-          echo "want $want, got $got"
-          test "$want" = "$got"
-          ffmpeg -v error -i "renders/$NAME.mp4" -vf "fps=1,scale=320:-1,tile=8x4" -frames:v 1 "renders/$NAME.jpg"
+          of() { sed -E "s/.*data-$1=\"([0-9.]+)\".*/\1/" <<< "$root"; }
+          read -r w h d < <(ffprobe -v error -select_streams v:0 -show_entries stream=width,height:format=duration -of csv=p=0 "renders/$NAME.mp4" | tr '\n,' '  '; echo)
+          echo "want $(of width) x $(of height), $(of duration) s; got $w x $h, $d s"
+          test "$(of width) $(of height)" = "$w $h"
+          awk -v a="$(of duration)" -v b="$d" 'BEGIN { exit !(a - b < 0.15 && b - a < 0.15) }'
+          if grep -q '<audio' "build/$NAME/index.html"; then
+            ffprobe -v error -select_streams a -show_entries stream=codec_name -of csv=p=0 "renders/$NAME.mp4" | grep -q .
+            ffmpeg -hide_banner -i "renders/$NAME.mp4" -af ebur128=peak=true -f null - 2>&1 | grep -E 'I:|Peak:' | tail -2
+          fi
+          ffmpeg -v error -i "renders/$NAME.mp4" -vf "fps=1,scale=320:-1,tile=8x7" -frames:v 1 "renders/$NAME.jpg"
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.name }}
