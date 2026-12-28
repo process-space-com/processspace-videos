@@ -287,7 +287,7 @@ MARKS.forEach((t, i) => from("#hl" + i, { scaleX: 0 }, { scaleX: 1, duration: 0.
 const hands = APP.filter((n) => PATHS[n].length).map((n) => {
   const c = CLIPS[n], el = document.getElementById("hand-" + n), tap = document.getElementById("tap-" + n), p = PATHS[n];
   return (t) => {
-    if (t < c.start - 0.1 || t > c.stop + 0.1) return;
+    if (t < c.start || t >= c.stop) { el.style.opacity = 0; tap.style.opacity = 0; return; }
     const s = c.media + (t - c.start) * c.rate; let i = 0; while (i < p.length - 1 && p[i + 1][0] <= s) i++;
     const a = p[i], b = p[Math.min(i + 1, p.length - 1)], k = b[0] > a[0] ? Math.min(1, Math.max(0, (s - a[0]) / (b[0] - a[0]))) : 0, near = b[0] - a[0] < 0.1 ? k : 0;
     const x = a[1] + (b[1] - a[1]) * near, y = a[2] + (b[2] - a[2]) * near, seen = Math.min(1, Math.max(0, (s - p[0][0] + 0.2) / 0.2));
